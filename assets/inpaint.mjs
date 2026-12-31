@@ -10,6 +10,21 @@ export function inpaint(pixels, mask, width, height, onProgress = () => {}) {
   if (count === n) throw new Error('Leave some unselected image area for reconstruction.');
   if (count > 1800000 || count / n > .55) throw new Error('Select a smaller area for better reconstruction (less than 55% of the image and 1.8 million pixels).');
   const out = new Uint8ClampedArray(pixels);
+  // When the surroundings reveal a repeatable pattern, reconstruct it from a
+  // coherent unmasked region instead of blurring or inventing its structure.
+  if(count>=36 && count<=300000 && (right-left+1)*(bottom-top+1)<=420000){
+    onProgress(2);
+    const donor=findCoherentDonor(pixels,mask,width,height,{left,top,right,bottom});
+    if(donor){
+      for(let y=top;y<=bottom;y++)for(let x=left;x<=right;x++){
+        const i=y*width+x;if(!mask[i])continue;
+        const src=((y+donor.dy)*width+x+donor.dx)*4;
+        for(let c=0;c<3;c++)out[i*4+c]=pixels[src+c]+donor.bias[c];
+        out[i*4+3]=pixels[src+3];
+      }
+      onProgress(100);return out;
+    }
+  }
   // Use a bounded area for the mask front and relaxation.
   left=Math.max(0,left-4); top=Math.max(0,top-4); right=Math.min(width-1,right+4); bottom=Math.min(height-1,bottom+4);
   const w=right-left+1,h=bottom-top+1,localN=w*h;
@@ -187,4 +202,74 @@ export function expandMask(mask,width,height,radius=0){
     }
   }
   return expanded;
+}
+
+
+// A bounded regional exemplar search. A donor is accepted only if the same
+// translation explains the visible neighborhood on multiple sides. Independent
+// validation on a denser set prevents a sparse search from selecting a bad
+// match, and disjoint donor bounds prevent copying any part of the mark.
+function findCoherentDonor(pixels,mask,w,h,box){
+  const {left,top,right,bottom}=box,margin=10;
+  const l=Math.max(0,left-margin),t=Math.max(0,top-margin),r=Math.min(w-1,right+margin),b=Math.min(h-1,bottom+margin);
+  const points=[],step=Math.max(1,Math.floor(Math.sqrt(((r-l+1)*(b-t+1))/1800)));
+  let localDetail=0,edges=0;
+  for(let y=t;y<=b;y+=step)for(let x=l;x<=r;x+=step){
+    const i=y*w+x,p=i*4;if(mask[i]||pixels[p+3]<250)continue;
+    points.push({x,y,p});
+    if(x+1<w&&!mask[i+1]){for(let c=0;c<3;c++)localDetail+=Math.abs(pixels[p+c]-pixels[p+4+c]);edges+=3;}
+    if(y+1<h&&!mask[i+w]){for(let c=0;c<3;c++)localDetail+=Math.abs(pixels[p+c]-pixels[p+w*4+c]);edges+=3;}
+  }
+  if(points.length<48||!edges||localDetail/edges<3)return null;
+  // Stratify to keep every part of the context represented.
+  const sample=(n)=>Array.from({length:Math.min(n,points.length)},(_,i)=>points[Math.floor(i*points.length/Math.min(n,points.length))]);
+  const coarse=sample(100),fine=sample(720),best=[];
+  const range=Math.min(320,Math.max(96,right-left+24,bottom-top+24));
+  const minX=Math.max(-range,-left),maxX=Math.min(range,w-1-right),minY=Math.max(-range,-top),maxY=Math.min(range,h-1-bottom);
+  function admissible(dx,dy){
+    return dx>=minX&&dx<=maxX&&dy>=minY&&dy<=maxY&&
+      (right+dx<left||left+dx>right||bottom+dy<top||top+dy>bottom);
+  }
+  function score(dx,dy,pts){
+    const delta=(dy*w+dx)*4;
+    let sum=[0,0,0],sq=0,valid=0;
+    for(const {p,x,y} of pts){
+      if(x+dx<0||x+dx>=w||y+dy<0||y+dy>=h)continue;
+      const q=p+delta;if(mask[q/4]||pixels[q+3]<250)continue;valid++;
+      for(let c=0;c<3;c++){const d=pixels[p+c]-pixels[q+c];sum[c]+=d;sq+=d*d;}
+    }
+    if(valid<pts.length*.78)return null;
+    const bias=sum.map(v=>Math.max(-12,Math.min(12,v/valid)));
+    let mse=sq;for(let c=0;c<3;c++)mse+=bias[c]*bias[c]*valid-2*sum[c]*bias[c];
+    return {dx,dy,bias,error:Math.sqrt(Math.max(0,mse)/(valid*3))};
+  }
+  function consider(dx,dy){
+    if(!admissible(dx,dy))return;
+    const result=score(dx,dy,coarse);if(!result)return;
+    const value=result.error+Math.hypot(dx,dy)*.002;
+    if(best.length>=12&&value>=best[best.length-1].value)return;
+    best.push({...result,value});best.sort((a,b)=>a.value-b.value);if(best.length>12)best.pop();
+  }
+  for(let dy=minY;dy<=maxY;dy+=4)for(let dx=minX;dx<=maxX;dx+=4)consider(dx,dy);
+  // Strongly aligned motifs can have single-pixel periods; sample the
+  // complete horizontal and vertical axes, not just the coarse grid.
+  for(let dx=minX;dx<=maxX;dx++)consider(dx,0);
+  for(let dy=minY;dy<=maxY;dy++)consider(0,dy);
+  // Dense search nearby also finds narrow repeating motifs.
+  for(let dy=Math.max(minY,-48);dy<=Math.min(maxY,48);dy++)for(let dx=Math.max(minX,-48);dx<=Math.min(maxX,48);dx++)consider(dx,dy);
+  let winner=null;
+  const visited=new Set();
+  for(const c of best)for(let dy=c.dy-4;dy<=c.dy+4;dy++)for(let dx=c.dx-4;dx<=c.dx+4;dx++){
+    if(!admissible(dx,dy))continue;const key=dx+','+dy;if(visited.has(key))continue;visited.add(key);
+    const result=score(dx,dy,fine);if(!result)continue;
+    if(!winner||result.error+Math.hypot(dx,dy)*.002<winner.error+Math.hypot(winner.dx,winner.dy)*.002)winner=result;
+  }
+  if(!winner||winner.error>Math.min(7,localDetail/edges*.50))return null;
+  // A good mean error is not enough if one side is poorly matched.
+  const delta=(winner.dy*w+winner.dx)*4;let bad=0,valid=0;
+  for(const {p,x,y} of fine){if(x+winner.dx<0||x+winner.dx>=w||y+winner.dy<0||y+winner.dy>=h||mask[(p+delta)/4]||pixels[p+delta+3]<250)continue;valid++;let e=0;for(let c=0;c<3;c++)e+=Math.abs(pixels[p+c]-pixels[p+delta+c]-winner.bias[c]);if(e/3>13)bad++;}
+  if(bad>valid*.06)return null;
+  // Reject a donor with transparent pixels in the actual replacement.
+  for(let y=top;y<=bottom;y++)for(let x=left;x<=right;x++){const i=y*w+x;if(mask[i]&&(pixels[i*4+3]<250||pixels[(i*4)+delta+3]<250))return null;}
+  return winner;
 }
