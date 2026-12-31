@@ -1,6 +1,6 @@
 // Deterministic local reconstruction. The mask selects pixels to replace.
-// The expanding front estimates each unknown pixel from already-known neighbors,
-// then a short relaxation pass reduces seams. No external model or network calls.
+// An expanding front estimates structure, then matched neighboring patches
+// restore local detail without changing unselected pixels. No network calls.
 export function inpaint(pixels, mask, width, height, onProgress = () => {}) {
   const n = width * height;
   if (!Number.isInteger(width) || !Number.isInteger(height) || width < 1 || height < 1 || pixels.length !== n * 4 || mask.length !== n) throw new Error('Invalid image data.');
@@ -49,7 +49,74 @@ export function inpaint(pixels, mask, width, height, onProgress = () => {}) {
       const neighbors=[];if(x>0)neighbors.push(p-4);if(x<w-1)neighbors.push(p+4);if(y>0)neighbors.push(p-width*4);if(y<h-1)neighbors.push(p+width*4);
       for(let c=0;c<4;c++){let sum=0;for(const q of neighbors)sum+=out[q+c];out[p+c]=out[p+c]*.37+sum/neighbors.length*.63;}
     }
-    onProgress(72+Math.round(27*(pass+1)/rounds));
+    onProgress(72+Math.round(7*(pass+1)/rounds));
+  }
+  // A bounded, deterministic patch search restores high-frequency detail that
+  // the smooth reconstruction loses. Match nearby source patches to the filled
+  // structure and to real pixels at the selection boundary.
+  // Cap synthesis work for huge selections; encourage smaller precise masks.
+  if(count <= 400000 && localN <= 3000000) {
+    const stride=5,radius=4,searchMargin=96;
+    const sx0=Math.max(0,left-searchMargin),sy0=Math.max(0,top-searchMargin),
+      sx1=Math.min(width-1,right+searchMargin),sy1=Math.min(height-1,bottom+searchMargin);
+    const iw=sx1-sx0+2,ih=sy1-sy0+2,integral=new Uint32Array(iw*ih);
+    for(let y=1;y<ih;y++){
+      let row=0;
+      for(let x=1;x<iw;x++){row+=mask[(sy0+y-1)*width+sx0+x-1]?1:0;integral[y*iw+x]=integral[(y-1)*iw+x]+row}
+    }
+    function cleanPatch(x,y,r){
+      if(x-r<sx0||y-r<sy0||x+r>sx1||y+r>sy1)return false;
+      const x0=x-r-sx0,y0=y-r-sy0,x1=x+r-sx0+1,y1=y+r-sy0+1;
+      return integral[y1*iw+x1]-integral[y0*iw+x1]-integral[y1*iw+x0]+integral[y0*iw+x0]===0;
+    }
+    const residuals=new Float32Array(localN*3),weights=new Float32Array(localN);
+    const directions=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,1],[1,-1],[-1,-1]];
+    let rows=0,totalRows=Math.ceil(h/stride);
+    for(let cy=top;cy<=bottom;cy+=stride){
+      for(let cx=left;cx<=right;cx+=stride){
+        let intersects=false;
+        for(let y=Math.max(top,cy-radius);y<=Math.min(bottom,cy+radius)&&!intersects;y++)
+          for(let x=Math.max(left,cx-radius);x<=Math.min(right,cx+radius);x++)
+            if(mask[y*width+x]){intersects=true;break}
+        if(!intersects)continue;
+        let best=Infinity,bx=-1,by=-1;
+        for(const dist of [7,12,20,32,52,80])for(const [dx,dy] of directions){
+          const x=cx+dx*dist,y=cy+dy*dist;if(!cleanPatch(x,y,radius+2))continue;
+          let error=0,total=0;
+          for(let oy=-radius;oy<=radius;oy+=2)for(let ox=-radius;ox<=radius;ox+=2){
+            const tx=cx+ox,ty=cy+oy;if(tx<0||ty<0||tx>=width||ty>=height)continue;
+            const tp=(ty*width+tx)*4,sp=((y+oy)*width+x+ox)*4;
+            const weight=mask[tp/4]?0.6:2.6;
+            for(let c=0;c<3;c++){const d=out[tp+c]-pixels[sp+c];error+=weight*d*d}
+            total+=weight;
+          }
+          const score=error/Math.max(total,1)+dist*.15;
+          if(score<best){best=score;bx=x;by=y}
+        }
+        if(bx<0||best>1900)continue;
+        // Extract only the high-frequency component of the donor patch so
+        // its low-frequency brightness never replaces the reconstructed tone.
+        for(let oy=-radius;oy<=radius;oy++)for(let ox=-radius;ox<=radius;ox++){
+          const tx=cx+ox,ty=cy+oy;if(tx<left||tx>right||ty<top||ty>bottom||!mask[ty*width+tx])continue;
+          const p=((by+oy)*width+bx+ox)*4;
+          if(pixels[p+3]<250)continue;
+          const i=(ty-top)*w+tx-left,weight=(radius+1-Math.abs(ox))*(radius+1-Math.abs(oy));
+          for(let c=0;c<3;c++){
+            let mean=0;
+            for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++)mean+=pixels[p+(dy*width+dx)*4+c];
+            const detail=Math.max(-36,Math.min(36,pixels[p+c]-mean/25));
+            residuals[i*3+c]+=detail*weight;
+          }
+          weights[i]+=weight;
+        }
+      }
+      if(++rows%8===0)onProgress(80+Math.round(18*rows/totalRows));
+    }
+    for(let j=0;j<tail;j++){
+      const i=queue[j];if(!weights[i])continue;
+      const p=global(i)*4,edge=Math.min(1,distances[i]/3);
+      for(let c=0;c<3;c++)out[p+c]+=residuals[i*3+c]/weights[i]*edge*0.88;
+    }
   }
   onProgress(100);return out;
 }

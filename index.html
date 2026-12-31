@@ -27,12 +27,12 @@
  </div>
 </header>
 <main id="editor">
- <section class="intro"><div><h1>Watermark remover</h1><p>Brush away unwanted marks from images you own or have permission to edit.</p></div><button class="quiet-button" id="openFile" type="button"><span aria-hidden="true">＋</span> Open image</button></section>
+ <section class="intro"><div><h1>Retouch image</h1><p>Remove unwanted marks from images you own or have permission to edit.</p></div><button class="quiet-button" id="openFile" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 7h6l2 2h8v10H4zM4 7V5h7l2 2h7v2"/></svg> Open image</button></section>
  <div class="editor-grid">
   <section class="workspace" aria-label="Image editor">
    <div class="worktop">
-    <div class="file-info"><span id="fileName">Untitled image</span><small id="fileMeta">JPG, PNG, WebP</small></div>
-    <div class="worktop-actions"><button id="undo" class="icon-button" title="Undo selection (Ctrl+Z)" aria-label="Undo selection" disabled>↶</button><button id="redo" class="icon-button" title="Redo selection (Ctrl+Shift+Z)" aria-label="Redo selection" disabled>↷</button><span class="tool-divider"></span><button id="clearMask" class="icon-button clear" title="Clear selection" aria-label="Clear selection" disabled>Clear</button></div>
+    <div class="file-info"><span id="fileName">Image workspace</span><small id="fileMeta">JPG, PNG, WebP</small></div>
+    <div class="worktop-actions"><div id="previewModes" class="preview-modes" role="group" aria-label="Preview mode" hidden><button id="viewOriginal" type="button" aria-pressed="false">Original</button><button id="viewCompare" type="button" aria-pressed="true">Compare</button><button id="viewProcessed" type="button" aria-pressed="false">Processed</button></div><button id="undo" class="icon-button" title="Undo selection (Ctrl+Z)" aria-label="Undo selection" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 5 4 10l5 5M4 10h10a5 5 0 0 1 0 10"/></svg></button><button id="redo" class="icon-button" title="Redo selection (Ctrl+Shift+Z)" aria-label="Redo selection" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m15 5 5 5-5 5m5-5H10a5 5 0 0 0 0 10"/></svg></button><span class="tool-divider"></span><button id="clearMask" class="icon-button clear" title="Clear selection" aria-label="Clear selection" disabled>Clear</button></div>
    </div>
    <div class="stage" id="stage">
     <div class="empty-state" id="emptyState">
@@ -47,17 +47,17 @@
        <canvas id="originalCanvas" aria-hidden="true" hidden></canvas>
        <canvas id="maskCanvas" aria-label="Brush over unwanted areas" tabindex="0"></canvas>
        <div class="brush-cursor" id="brushCursor" hidden></div>
-       <div id="compareLine" hidden aria-hidden="true"></div>
+       <div id="compareLine" hidden><button id="compareHandle" type="button" role="slider" aria-label="Before and after comparison" aria-orientation="horizontal" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" title="Drag to compare; use arrow keys"><svg viewBox="0 0 32 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m11 6-6 6 6 6m10-12 6 6-6 6"/></svg></button></div>
        <div class="compare-label label-before" id="beforeLabel" hidden>Before</div><div class="compare-label label-after" id="afterLabel" hidden>After</div>
       </div>
     </div>
     <div id="processingOverlay" class="processing-overlay" hidden><div><span id="progressText">Retouching image…</span><progress id="progress" value="0" max="100"></progress><button type="button" id="cancel" class="sample-link">Cancel</button></div></div>
    </div>
-   <div class="workbottom"><span id="stageHint">Your image will appear here</span><div class="zoom"><button type="button" class="icon-button" aria-label="Zoom out" id="zoomOut" disabled>−</button><button type="button" class="zoom-reset" id="zoomReset" disabled>Fit</button><button type="button" class="icon-button" aria-label="Zoom in" id="zoomIn" disabled>+</button></div></div>
+   <div class="workbottom"><span id="stageHint">No image open</span><div id="compareControls" class="compare-arrows" hidden><button id="compareLeft" type="button" aria-label="Move comparison left" title="Move comparison left"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m15 6-6 6 6 6"/></svg></button><output id="compareValue">50%</output><button id="compareRight" type="button" aria-label="Move comparison right" title="Move comparison right"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m9 6 6 6-6 6"/></svg></button></div><div class="zoom"><button type="button" class="icon-button" aria-label="Zoom out" id="zoomOut" disabled>−</button><button type="button" class="zoom-reset" id="zoomReset" disabled>Fit</button><button type="button" class="icon-button" aria-label="Zoom in" id="zoomIn" disabled>+</button></div></div>
   </section>
   <aside class="controls" aria-label="Retouch options">
-   <div class="controls-section"><div class="section-title"><h2>Selection</h2><span id="selectionCount" class="subtle">No selection</span></div>
-    <p class="field-help">Paint over the mark you want removed.</p>
+   <div class="controls-section" id="selectionPanel"><div class="section-title"><h2>Selection</h2><span id="selectionCount" class="subtle">No selection</span></div>
+    <p class="field-help">Select the area to retouch.</p>
     <div class="tool-options" role="group" aria-label="Selection tool">
      <button id="brushTool" class="tool-option active" type="button" aria-pressed="true" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 3 6 6-11 11H4v-6L15 3Zm-3 3 6 6M4 14l6 6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>Brush</button>
      <button id="eraseTool" class="tool-option" type="button" aria-pressed="false" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 15 9-11a2 2 0 0 1 3 0l6 6a2 2 0 0 1 0 3l-7 8H9zM8 10l9 9M14 21h8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>Eraser</button>
@@ -65,16 +65,16 @@
     </div>
     <div class="field range-field"><label for="brushSize">Brush size</label><output id="sizeValue" for="brushSize">40 px</output><input id="brushSize" type="range" min="5" max="180" value="40" disabled></div>
    </div>
-   <div class="controls-section process-section"><h2>Retouch</h2><p class="field-help">Reconstruct the selected area using surrounding pixels.</p><button id="remove" type="button" class="primary wide" disabled>Remove selection <span aria-hidden="true">→</span></button><button id="restart" type="button" class="text-button" hidden>Reset to original</button></div>
+   <div class="controls-section process-section" id="retouchPanel"><h2>Retouch</h2><button id="remove" type="button" class="primary wide" disabled>Remove mark <span aria-hidden="true">→</span></button></div>
    <div class="controls-section result-section"><div class="section-title"><h2>Export</h2><span class="subtle" id="resultState">Awaiting edit</span></div><div class="field format-field"><label for="format">File format</label><select id="format" disabled><option value="image/png">PNG</option><option value="image/jpeg">JPG</option><option value="image/webp">WebP</option></select></div><div class="field range-field" id="qualityField" hidden><label for="quality">Quality</label><output id="qualityValue">92%</output><input id="quality" type="range" min="40" max="100" value="92"></div>
-    <div class="field range-field" id="compareField" hidden><label for="compare">Before / after</label><output id="compareValue">50%</output><input id="compare" type="range" min="0" max="100" value="50"></div>
-    <button id="download" type="button" class="secondary wide" disabled><span>Download image</span><span aria-hidden="true">↓</span></button><button id="continueEdit" class="text-button" type="button" hidden>Retouch another area</button>
+    
+    <button id="download" type="button" class="secondary wide" disabled><span>Download image</span><span aria-hidden="true">↓</span></button><div class="result-actions"><button id="continueEdit" class="text-button" type="button" hidden>Retouch another area</button><button id="restart" type="button" class="text-button" hidden>Reset to original</button></div>
    </div>
-   <div class="controls-footer"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 8V6a5 5 0 0 1 10 0v2M3 8h14v9H3z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg> Your files stay on your device.</div>
+   <div class="controls-footer"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 8V6a5 5 0 0 1 10 0v2M3 8h14v9H3z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg> Processed on your device.</div>
   </aside>
  </div>
  <div role="status" aria-live="polite" class="status" id="status"></div>
- <section class="guide" id="guide"><h2>How to remove an unwanted mark</h2><div class="guide-grid"><div><h3>Open your image</h3><p>Choose or drop a JPG, PNG or WebP from your device.</p></div><div><h3>Make a selection</h3><p>Brush just over the mark. Use the eraser or undo to refine it.</p></div><div><h3>Preview and save</h3><p>Retouch, compare the result with the original, and download a new copy.</p></div></div><details><summary>What images work best?</summary><p>Small marks, dates and distractions on simple or smoothly changing backgrounds work best. Complex textures, faces and large marks may need manual editing. The tool estimates missing detail; it cannot recover hidden original pixels.</p></details><details><summary>Can I use Clearframe for copyrighted images?</summary><p>Use it only on images you own or have permission to modify. Copyright or licensing terms may prohibit removing watermarks from someone else’s work.</p></details></section>
+ <section class="guide" id="guide"><h2>Using Clearframe</h2><div class="guide-grid"><div><h3>Open your image</h3><p>Choose or drop a JPG, PNG or WebP from your device.</p></div><div><h3>Make a selection</h3><p>Brush just over the mark. Use the eraser or undo to refine it.</p></div><div><h3>Preview and save</h3><p>Retouch, compare the result with the original, and download a new copy.</p></div></div><details><summary>What images work best?</summary><p>Small marks, dates and distractions on simple or smoothly changing backgrounds work best. Complex textures, faces and large marks may need manual editing. Texture reconstruction estimates missing detail; it cannot recover hidden original pixels. Use a tight mask, especially around edges.</p></details><details><summary>Can I use Clearframe for copyrighted images?</summary><p>Use it only on images you own or have permission to modify. Copyright or licensing terms may prohibit removing watermarks from someone else’s work.</p></details></section>
  <noscript><p class="status error">Enable JavaScript to use the editor.</p></noscript>
 </main>
 <footer><div class="footer-inner"><span>Clearframe · Image retouching</span><a href="https://github.com/ashokkumar562002-coder/clearframe-retouch" target="_blank" rel="noopener noreferrer">Source code ↗</a></div></footer>

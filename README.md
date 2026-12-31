@@ -9,7 +9,7 @@ Clearframe is a focused, privacy-first web editor for removing unwanted marks, d
 - Upload or drag and drop JPG, PNG and WebP; paste an image from the clipboard.
 - Brush, eraser and rectangular area selection, adjustable brush size, and undo/redo.
 - Retouch selected pixels using local neighborhood reconstruction in a Web Worker, with progress and cancellation.
-- Compare your edit against the original; retouch additional areas or reset the image.
+- Drag the on-image comparison handle or use the left/right controls, switch between Original / Compare / Processed; retouch additional areas or reset the image.
 - Download individual PNG, JPEG or WebP files at original pixel dimensions, with adjustable JPEG/WebP quality.
 - Responsive editor, accessible control labels and keyboard shortcuts.
 - No account, paid API, server upload, analytics, CDN or runtime package dependencies.
@@ -28,7 +28,7 @@ Open http://localhost:4173. A local server is needed for the ES modules and work
 
 - `index.html` — accessible editor shell, metadata and help.
 - `assets/app.mjs` — upload, selection, view state, comparison and export.
-- `assets/inpaint.mjs` — deterministic masked-pixel reconstruction and seam relaxation.
+- `assets/inpaint.mjs` — deterministic masked-pixel reconstruction, seam relaxation and matched-source texture restoration.
 - `assets/worker.mjs` — background processing.
 - `assets/styles.css` — responsive workspace design.
 - `tests/` — processing and browser smoke tests.
@@ -63,7 +63,7 @@ See [QA notes](docs/QA.md) for the release verification, and `DESIGN.md` for vis
 
 The original is not overwritten. Image contents are decoded and processed in the browser; exports are newly encoded and may not retain EXIF or other source metadata. Inputs up to 25 MB and 16 megapixels (maximum 8,192 px per side) are supported. Limit a selection to less than 55% of the canvas and 1.8 million pixels.
 
-This algorithm estimates missing pixels from the surrounding image; it is **not generative AI**, and cannot reproduce details hidden under a mark. Small marks on smooth backgrounds work best; complex textures and large selections may produce visible artifacts. Only remove marks from images you own or are authorized to edit.
+This algorithm estimates missing pixels from the surrounding image and restores local texture using matched neighboring patches for bounded selections; it is **not generative AI**, and cannot reproduce details hidden under a mark. Small marks on smooth backgrounds work best; complex textures and large selections may produce visible artifacts. Only remove marks from images you own or are authorized to edit.
 
 ## Deployment
 

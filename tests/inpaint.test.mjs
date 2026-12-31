@@ -7,3 +7,9 @@ test('empty selection returns exact copy',()=>assert.deepEqual(inpaint(fixture()
 test('whole image selection rejected',()=>assert.throws(()=>inpaint(fixture(),new Uint8Array(120*80).fill(1),120,80),/unselected/));
 test('preserves alpha outside mask and handles edge selection',()=>{const w=120,h=80,source=fixture(),mask=new Uint8Array(w*h);for(let y=0;y<20;y++)for(let x=0;x<10;x++){mask[y*w+x]=1;source[(y*w+x)*4+3]=0;}const out=inpaint(source,mask,w,h);assert.equal(out[3],255);assert.equal(out[(w*h-1)*4+3],255)});
 test('progress ends at 100',()=>{const w=120,h=80,mask=new Uint8Array(w*h);mask[30*w+30]=1;let last;inpaint(fixture(),mask,w,h,n=>last=n);assert.equal(last,100)});
+
+test('textured neighborhood restores detail while preserving all unselected pixels',()=>{
+const w=100,h=96,clean=new Uint8ClampedArray(w*h*4),mask=new Uint8Array(w*h);for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=y*w+x;const tone=125+11*Math.sin(x*1.6)+8*Math.cos(y*1.3);clean.set([tone,tone+12,tone+22,255],i*4);}
+const marked=clean.slice();for(let y=45;y<55;y++)for(let x=25;x<75;x++){const i=y*w+x;mask[i]=1;marked.set([248,248,248,255],i*4);}
+const result=inpaint(marked,mask,w,h);let detail=0,refDetail=0;for(let i=0;i<mask.length;i++){if(!mask[i])assert.deepEqual(result.slice(i*4,i*4+4),marked.slice(i*4,i*4+4));else if(mask[i-1]){detail+=Math.abs(result[i*4]-result[(i-1)*4]);refDetail+=Math.abs(clean[i*4]-clean[(i-1)*4]);}}assert.ok(detail>refDetail*.24,'restored texture should contain nontrivial local detail');
+});
