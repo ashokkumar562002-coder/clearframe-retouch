@@ -12,7 +12,7 @@ function setVisible(id,visible){$(id).hidden=!visible}
 function controls(){
   const ready=width>0, editing=editable();
   for(const id of ['brushTool','eraseTool','rectTool'])$(id).disabled=!editing;
-  size.disabled=!editing||mode==='rect';$('undo').disabled=!editing||history.length===0;$('redo').disabled=!editing||redo.length===0;$('clearMask').disabled=!editing||selected===0;
+  size.disabled=!editing||mode==='rect';$('edgeMargin').disabled=!editing;$('undo').disabled=!editing||history.length===0;$('redo').disabled=!editing||redo.length===0;$('clearMask').disabled=!editing||selected===0;
   $('remove').disabled=!editing||selected===0;
   for(const id of ['openFile','chooseFile','sample'])$(id).disabled=busy;
   for(const id of ['zoomOut','zoomIn','zoomReset'])$(id).disabled=!ready||busy;
@@ -107,12 +107,12 @@ $('remove').onclick=()=>{
  const version=sourceVersion;
  let minX=width,maxX=-1;for(let i=0;i<bin.length;i++){if(bin[i]){const x=i%width;minX=Math.min(minX,x);maxX=Math.max(maxX,x);}}
  const initialCompare=Math.max(10,Math.min(90,Math.round((minX+maxX)/2/width*100)));
- try{worker=new Worker(new URL('./worker.mjs?v=2.1.0',import.meta.url),{type:'module'});worker.onmessage=({data})=>{
+ try{worker=new Worker(new URL('./worker.mjs?v=2.2.0',import.meta.url),{type:'module'});worker.onmessage=({data})=>{
    if(version!==sourceVersion||!busy)return;
    if(data.type==='progress'){$('progress').value=data.value;$('progressText').textContent='Retouching image… '+Math.round(data.value)+'%';return}
    if(data.type==='error'){endProcessing();status(data.message,true);return}
    if(data.type==='done'){imageCtx.putImageData(new ImageData(new Uint8ClampedArray(data.pixels),width,height),0,0);result=true;hasEdit=true;resetSelection();endProcessing();comparePosition=initialCompare;previewMode='compare';renderPreview();status('Retouch complete. Compare the result and download a new copy.');}
- };worker.onerror=()=>{endProcessing();status('Processing failed. Try a smaller selection.',true)};worker.postMessage({pixels:pix.buffer,mask:bin.buffer,width,height},[pix.buffer,bin.buffer]);}
+ };worker.onerror=()=>{endProcessing();status('Processing failed. Try a smaller selection.',true)};worker.postMessage({pixels:pix.buffer,mask:bin.buffer,width,height,margin:Number($('edgeMargin').value)},[pix.buffer,bin.buffer]);}
  catch(e){endProcessing();status('Unable to start image processing. Use a modern browser and try again.',true)}
 };
 function renderPreview(){

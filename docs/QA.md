@@ -26,3 +26,11 @@ No new software or runtime dependencies were installed in order to build the pro
 Texture restoration is bounded to masks of up to 400,000 pixels and a 3-million-pixel bounding work region; larger masks use the smooth base reconstruction. Large marks, detailed patterns, text over faces and complex structures may still show artifacts. Prefer precise brush selections.
 
 Live deployment audit exposed a cached old JavaScript module paired with the new HTML, resulting in missing-element errors. Versioned stylesheet, editor, worker and engine URLs prevent this mismatch on the updated release.
+
+## Edge and halo cleanup (2.2)
+
+- 8/8 unit tests, including high-contrast edge preservation and a synthetic watermark halo extending outside the manually selected region.
+- Edge cleanup defaults to a 2-pixel margin; users can choose Exact area, +5 or +10 pixels. Pixels outside the resulting expanded mask are unchanged. Broad selections remain subject to the existing safety limits.
+- Directional interpolation restores coherent boundaries when opposing clean samples agree, without applying it to ambiguous boundaries. Complex content may still be inaccurate.
+- Chromium browser smoke, including real photograph upload, retouch, comparison, exports and responsive checks, passed. DESIGN.md lint: 0 errors/warnings. Design Slop Cop opening state: 0/100, 0/14 patterns.
+- No new dependencies installed. The user's exact failing image was not provided.

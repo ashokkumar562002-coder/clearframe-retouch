@@ -51,6 +51,46 @@ export function inpaint(pixels, mask, width, height, onProgress = () => {}) {
     }
     onProgress(72+Math.round(7*(pass+1)/rounds));
   }
+  // Recover lines and boundaries that cross the mask. Opposite clean samples
+  // along a coherent direction give a much stronger structural estimate than
+  // averaging across an edge. Limit the search and reject ambiguous pairs.
+  if(count <= 400000) {
+    const axes=[[1,0],[0,1],[1,1],[1,-1]];
+    for(let j=0;j<tail;j++){
+      const i=queue[j],p=global(i),x=p%width,y=(p/width)|0;
+      if(pixels[p*4+3]<250)continue;
+      let best=Infinity,second=Infinity,choice=null;
+      for(const [dx,dy] of axes){
+        let a=0,b=0,pa=-1,pb=-1;
+        for(let k=1;k<=96;k++){
+          const xx=x-dx*k,yy=y-dy*k;
+          if(xx<0||xx>=width||yy<0||yy>=height)break;
+          const q=yy*width+xx;if(!mask[q]){a=k;pa=q*4;break}
+        }
+        for(let k=1;k<=96;k++){
+          const xx=x+dx*k,yy=y+dy*k;
+          if(xx<0||xx>=width||yy<0||yy>=height)break;
+          const q=yy*width+xx;if(!mask[q]){b=k;pb=q*4;break}
+        }
+        if(pa<0||pb<0||pixels[pa+3]<250||pixels[pb+3]<250)continue;
+        let diff=0;
+        for(let c=0;c<3;c++)diff+=(pixels[pa+c]-pixels[pb+c])**2;
+        const agreement=Math.sqrt(diff/3);
+        const score=agreement+(a+b)*.09*Math.hypot(dx,dy);
+        if(score<best){second=best;best=score;choice={pa,pb,a,b,agreement}}
+        else second=Math.min(second,score);
+      }
+      if(!choice||!Number.isFinite(second)||choice.agreement>22||second-best<7)continue;
+      const {pa,pb,a,b}=choice,t=a/(a+b);
+      let delta=0;const color=[];
+      for(let c=0;c<3;c++){color[c]=pixels[pa+c]*(1-t)+pixels[pb+c]*t;delta+=(color[c]-out[p*4+c])**2}
+      // A subtle gradient needs no correction. Strong directional evidence
+      // restores contrast; blend only when the opposing samples really agree.
+      const contrast=Math.sqrt(delta/3);
+      const confidence=Math.min(1,(second-best-7)/22)*Math.min(1,Math.max(0,contrast-9)/20)*Math.max(0,1-choice.agreement/25);
+      for(let c=0;c<3;c++)out[p*4+c]=out[p*4+c]*(1-confidence)+color[c]*confidence;
+    }
+  }
   // A bounded, deterministic patch search restores high-frequency detail that
   // the smooth reconstruction loses. Match nearby source patches to the filled
   // structure and to real pixels at the selection boundary.
@@ -119,4 +159,32 @@ export function inpaint(pixels, mask, width, height, onProgress = () => {}) {
     }
   }
   onProgress(100);return out;
+}
+
+
+// Expand the user's selection by a small, explicitly chosen pixel margin.
+// Separable sliding windows keep this linear even on large originals.
+export function expandMask(mask,width,height,radius=0){
+  const r=Math.min(12,Math.max(0,Math.round(Number(radius)||0)));
+  if(!r)return mask;
+  const horizontal=new Uint8Array(mask.length),expanded=new Uint8Array(mask.length);
+  for(let y=0;y<height;y++){
+    const row=y*width;let sum=0;
+    for(let x=0;x<=Math.min(r,width-1);x++)sum+=mask[row+x]?1:0;
+    for(let x=0;x<width;x++){
+      horizontal[row+x]=sum>0?1:0;
+      if(x-r>=0)sum-=mask[row+x-r]?1:0;
+      if(x+r+1<width)sum+=mask[row+x+r+1]?1:0;
+    }
+  }
+  for(let x=0;x<width;x++){
+    let sum=0;
+    for(let y=0;y<=Math.min(r,height-1);y++)sum+=horizontal[y*width+x];
+    for(let y=0;y<height;y++){
+      expanded[y*width+x]=sum>0?1:0;
+      if(y-r>=0)sum-=horizontal[(y-r)*width+x];
+      if(y+r+1<height)sum+=horizontal[(y+r+1)*width+x];
+    }
+  }
+  return expanded;
 }
