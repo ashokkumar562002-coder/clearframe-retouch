@@ -47,3 +47,25 @@ test('edge cleanup catches the watermark halo while preserving pixels outside th
   assert.ok(error/n<4);
   assert.deepEqual(expandMask(mask,w,h,0),mask);
 });
+
+test('coherent pattern matching restores repeated tile structure through a wide mark',()=>{
+  const w=288,h=204,clean=new Uint8ClampedArray(w*h*4),mask=new Uint8Array(w*h);
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+    const row=Math.floor(y/17)%2,u=(x+row*12)%24,v=y%17;
+    const grout=u<2||v<2;
+    const grain=((u*17+v*31)%19)-9;
+    const tone=grout?45:138+grain;
+    clean.set([tone,tone+20,tone+36,255],(y*w+x)*4);
+  }
+  const marked=clean.slice();
+  for(let y=78;y<126;y++)for(let x=102;x<186;x++){
+    const i=y*w+x;mask[i]=1;
+    for(let c=0;c<3;c++)marked[i*4+c]=Math.round(clean[i*4+c]*.25+255*.75);
+  }
+  const result=inpaint(marked,mask,w,h);let error=0,n=0;
+  for(let i=0;i<mask.length;i++)for(let c=0;c<4;c++){
+    if(!mask[i])assert.equal(result[i*4+c],marked[i*4+c]);
+    else if(c<3){error+=Math.abs(result[i*4+c]-clean[i*4+c]);n++;}
+  }
+  assert.ok(error/n<4,'matching repeated background should preserve tile and grout detail');
+});

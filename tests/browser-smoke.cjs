@@ -36,6 +36,32 @@ const fs=require('node:fs/promises');const path=require('node:path');
  const checks=await page.evaluate(()=>{const a=document.getElementById('originalCanvas'),b=document.getElementById('imageCanvas');const p=a.getContext('2d').getImageData(90,310,1,1).data,q=b.getContext('2d').getImageData(90,310,1,1).data;return {width:b.width,height:b.height,changed:p.some((v,i)=>v!==q[i])}});assert.deepEqual(checks,{width:512,height:600,changed:true});
  await page.locator('#viewProcessed').click();await page.screenshot({path:path.join(artifacts,'photo-result.png'),fullPage:true});
  }
+ // End-to-end test of a repeated texture under a translucent mark.
+ const pattern=await page.evaluate(()=>{
+   const w=288,h=204,c=document.createElement('canvas');c.width=w;c.height=h;
+   const ctx=c.getContext('2d'),img=ctx.createImageData(w,h);
+   for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+     const row=Math.floor(y/17)%2,u=(x+row*12)%24,v=y%17;
+     const tone=u<2||v<2?45:138+((u*17+v*31)%19)-9;
+     const i=(y*w+x)*4;
+     img.data.set([tone,tone+20,tone+36,255],i);
+     if(x>=102&&x<186&&y>=78&&y<126)for(let k=0;k<3;k++)img.data[i+k]=Math.round(img.data[i+k]*.25+255*.75);
+   }
+   ctx.putImageData(img,0,0);return c.toDataURL('image/png').split(',')[1];
+ });
+ await page.locator('#fileInput').setInputFiles({name:'pattern-marked.png',mimeType:'image/png',buffer:Buffer.from(pattern,'base64')});
+ await page.waitForFunction(()=>document.getElementById('fileName').textContent==='pattern-marked.png');
+ const tileBox=await page.locator('#maskCanvas').boundingBox();
+ await page.locator('#rectTool').click();await page.mouse.move(tileBox.x+100/288*tileBox.width,tileBox.y+76/204*tileBox.height);await page.mouse.down();await page.mouse.move(tileBox.x+188/288*tileBox.width,tileBox.y+128/204*tileBox.height,{steps:10});await page.mouse.up();
+ await page.locator('#remove').click();await page.waitForFunction(()=>!document.getElementById('download').disabled);
+ const tileError=await page.evaluate(()=>{
+   const data=document.getElementById('imageCanvas').getContext('2d').getImageData(0,0,288,204).data;
+   let e=0,n=0;for(let y=78;y<126;y++)for(let x=102;x<186;x++){
+     const u=(x+(Math.floor(y/17)%2)*12)%24,v=y%17,tone=u<2||v<2?45:138+((u*17+v*31)%19)-9;
+     const i=(y*288+x)*4;for(let c=0;c<3;c++){e+=Math.abs(data[i+c]-(tone+[0,20,36][c]));n++;}
+   }return e/n;
+ });assert.ok(tileError<4,'real browser tile reconstruction error '+tileError);
+ await page.locator('#viewProcessed').click();await page.screenshot({path:path.join(artifacts,'pattern-result.png'),fullPage:true});
  const mobile=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});mobile.on('pageerror',e=>errors.push(e.message));await mobile.goto(base);await mobile.screenshot({path:path.join(artifacts,'mobile.png'),fullPage:true});assert.equal(await mobile.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
  await mobile.locator('#sample').click();await mobile.waitForFunction(()=>document.getElementById('imageCanvas').width===960);assert.equal(await mobile.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);await mobile.screenshot({path:path.join(artifacts,'mobile-edit.png'),fullPage:true});
  await mobile.locator('#rectTool').click();const mbox=await mobile.locator('#maskCanvas').boundingBox();await mobile.mouse.move(mbox.x+560/960*mbox.width,mbox.y+365/640*mbox.height);await mobile.mouse.down();await mobile.mouse.move(mbox.x+845/960*mbox.width,mbox.y+408/640*mbox.height,{steps:8});await mobile.mouse.up();await mobile.locator('#remove').click();await mobile.waitForFunction(()=>!document.getElementById('download').disabled);await mobile.locator('#viewCompare').click();
