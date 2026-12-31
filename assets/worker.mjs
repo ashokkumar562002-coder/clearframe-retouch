@@ -1,4 +1,4 @@
-import {inpaint,expandMask} from './inpaint.mjs?v=2.2.0';
+import {inpaint,expandMask} from './inpaint.mjs?v=2.3.0';
 self.onmessage = ({data}) => {
   try {
     const pixels = new Uint8ClampedArray(data.pixels);
