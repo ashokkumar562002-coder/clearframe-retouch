@@ -107,7 +107,7 @@ $('remove').onclick=()=>{
  const version=sourceVersion;
  let minX=width,maxX=-1;for(let i=0;i<bin.length;i++){if(bin[i]){const x=i%width;minX=Math.min(minX,x);maxX=Math.max(maxX,x);}}
  const initialCompare=Math.max(10,Math.min(90,Math.round((minX+maxX)/2/width*100)));
- try{worker=new Worker(new URL('./worker.mjs?v=2.2.0',import.meta.url),{type:'module'});worker.onmessage=({data})=>{
+ try{worker=new Worker(new URL('./worker.mjs?v=2.3.0',import.meta.url),{type:'module'});worker.onmessage=({data})=>{
    if(version!==sourceVersion||!busy)return;
    if(data.type==='progress'){$('progress').value=data.value;$('progressText').textContent='Retouching image… '+Math.round(data.value)+'%';return}
    if(data.type==='error'){endProcessing();status(data.message,true);return}
