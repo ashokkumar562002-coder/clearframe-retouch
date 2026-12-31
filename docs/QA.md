@@ -24,3 +24,5 @@ No new software or runtime dependencies were installed in order to build the pro
 - Reviewed desktop and mobile screenshots of the editor and comparison/export state.
 
 Texture restoration is bounded to masks of up to 400,000 pixels and a 3-million-pixel bounding work region; larger masks use the smooth base reconstruction. Large marks, detailed patterns, text over faces and complex structures may still show artifacts. Prefer precise brush selections.
+
+Live deployment audit exposed a cached old JavaScript module paired with the new HTML, resulting in missing-element errors. Versioned stylesheet, editor, worker and engine URLs prevent this mismatch on the updated release.
