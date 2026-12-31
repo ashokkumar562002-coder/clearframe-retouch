@@ -3,18 +3,18 @@ version: alpha
 name: Clearframe
 description: A focused, local image retouching workspace.
 colors:
-  primary: "#c74a32"
+  primary: "#bd412e"
   on-primary: "#ffffff"
-  surface: "#ffffff"
-  background: "#f5f4f0"
+  surface: "#fdfdfb"
+  background: "#efeee9"
   text: "#232725"
   muted: "#626b67"
   border: "#d9ded9"
-  canvas: "#222a29"
+  canvas: "#242a29"
 typography:
   heading:
     fontFamily: system-ui
-    fontSize: 36px
+    fontSize: 30px
     fontWeight: 650
     lineHeight: 1.1
   body:
@@ -47,7 +47,7 @@ Use warm off-white page chrome and charcoal canvas. Vermilion marks the active e
 Use system sans-serif throughout. Compact precise labels and clear titles. Keep the workspace visually quiet; the uploaded image is the main visual.
 
 ## Layout
-At large widths place the canvas on the left and controls in a 300px column. Keep the tool rail and canvas controls grouped; stack the controls at phone widths. The opening view presents the real upload action and an optional working sample.
+At large widths join the canvas and a 300px control column into one continuous workbench. Keep the tool rail and canvas controls grouped; stack the controls at phone widths. The opening view presents the real upload action and an optional working sample.
 
 ## Interaction
-Show disabled controls until image selection; accessible buttons have clear names and keyboard focus. Selection is visible and reversible. Processing runs off the main thread with progress and cancellation. Preview and export are distinct states. Retain original resolution and disclose limits. Respect reduced motion.
+Show disabled controls until image selection; accessible buttons have clear names and keyboard focus. Selection is visible and reversible. Processing runs off the main thread with progress and cancellation. Preview and export are distinct states. Show an on-image comparison handle, keyboard and arrow controls, and clear Original / Compare / Processed modes. Once processing completes, replace selection controls with focused export controls. Retain original resolution and disclose limits. Respect reduced motion.

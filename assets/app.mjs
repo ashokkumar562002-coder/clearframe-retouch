@@ -5,7 +5,7 @@ const stage=$('stage'), scroll=$('imageScroll'), wrap=$('imageWrap'), cursor=$('
 const input=$('fileInput'), size=$('brushSize');
 const MAX_BYTES=25*1024*1024,MAX_PIXELS=16000000;
 let width=0,height=0,filename='',history=[],redo=[],stroke=null,mode='brush',selected=0,zoom=1,worker=null,busy=false,result=false,hasEdit=false,loadingToken=0;
-let rectPreview=null, sourceVersion=0;
+let rectPreview=null, sourceVersion=0, comparePosition=50, previewMode="compare", comparePointer=null;
 const editable=()=>width>0&&!busy&&!result;
 function status(message='',error=false){$('status').textContent=message;$('status').classList.toggle('error',error)}
 function setVisible(id,visible){$(id).hidden=!visible}
@@ -18,26 +18,26 @@ function controls(){
   for(const id of ['zoomOut','zoomIn','zoomReset'])$(id).disabled=!ready||busy;
   $('download').disabled=!hasEdit||busy||!result;$('format').disabled=!hasEdit||busy||!result;
   setVisible('qualityField',hasEdit&&result&&$('format').value!=='image/png');
-  for(const id of ['continueEdit','compareField'])setVisible(id,result);
-  setVisible('restart',hasEdit&&!busy);
-  setVisible('maskCanvas',editing);setVisible('originalCanvas',result);
-  for(const id of ['compareLine','beforeLabel','afterLabel'])setVisible(id,result);
+  for(const id of ['continueEdit','previewModes'])setVisible(id,result);
+  setVisible('restart',hasEdit&&!busy);setVisible('selectionPanel',!result);setVisible('retouchPanel',!result);
+  setVisible('maskCanvas',editing);
+  renderPreview();
   setVisible('processingOverlay',busy);
   $('resultState').textContent=result?'Ready to save':hasEdit?'Editing again':'Awaiting edit';
   $('selectionCount').textContent=selected?((selected/(width*height))*100).toFixed(1)+'% selected':'No selection';
-  $('stageHint').textContent=!ready?'Your image will appear here':busy?'Processing locally…':result?'Drag the comparison slider':mode==='rect'?'Drag to select an area':mode==='erase'?'Erase unwanted selection':'Brush over the unwanted mark';
+  $('stageHint').textContent=!ready?'Your image will appear here':busy?'Processing locally…':result?(previewMode==='compare'?'Drag the handle to compare':previewMode==='original'?'Original image':'Retouched image'):mode==='rect'?'Drag to select an area':mode==='erase'?'Erase unwanted selection':'Brush over the unwanted mark';
   $('zoomReset').textContent=zoom===1?'Fit':Math.round(zoom*100)+'%';
 }
 function fit(){
   if(!width)return;
-  const pad=innerWidth<=680?20:36;const sw=Math.max(40,stage.clientWidth-pad),sh=Math.max(40,stage.clientHeight-pad);
+  const pad=innerWidth<=760?28:48;const sw=Math.max(40,stage.clientWidth-pad),sh=Math.max(40,stage.clientHeight-pad);
   const factor=Math.min(sw/width,sh/height,1)*zoom;
   wrap.style.width=Math.round(width*factor)+'px';wrap.style.height=Math.round(height*factor)+'px';
   scroll.classList.toggle('is-zoomed',zoom>1);
 }
 function resetSelection(){history=[];redo=[];selected=0;stroke=null;maskCtx.clearRect(0,0,width,height);removeRect();controls()}
 function init(source,w,h,name){
-  width=w;height=h;filename=name;sourceVersion++;hasEdit=false;result=false;zoom=1;history=[];redo=[];selected=0;mode='brush';stroke=null;
+  width=w;height=h;filename=name;sourceVersion++;hasEdit=false;result=false;comparePosition=50;previewMode='compare';zoom=1;history=[];redo=[];selected=0;mode='brush';stroke=null;
   for(const canvas of [image,original,mask]){canvas.width=w;canvas.height=h;}
   imageCtx.drawImage(source,0,0,w,h);originalCtx.drawImage(source,0,0,w,h);
   $('fileName').textContent=name;$('fileMeta').textContent=w+' × '+h+' px';setVisible('emptyState',false);setVisible('imageScroll',true);setTool('brush');
@@ -111,12 +111,38 @@ $('remove').onclick=()=>{
    if(version!==sourceVersion||!busy)return;
    if(data.type==='progress'){$('progress').value=data.value;$('progressText').textContent='Retouching image… '+Math.round(data.value)+'%';return}
    if(data.type==='error'){endProcessing();status(data.message,true);return}
-   if(data.type==='done'){imageCtx.putImageData(new ImageData(new Uint8ClampedArray(data.pixels),width,height),0,0);result=true;hasEdit=true;resetSelection();endProcessing();$('compare').value=initialCompare;updateCompare();status('Retouch complete. Compare the result and download a new copy.');}
+   if(data.type==='done'){imageCtx.putImageData(new ImageData(new Uint8ClampedArray(data.pixels),width,height),0,0);result=true;hasEdit=true;resetSelection();endProcessing();comparePosition=initialCompare;previewMode='compare';renderPreview();status('Retouch complete. Compare the result and download a new copy.');}
  };worker.onerror=()=>{endProcessing();status('Processing failed. Try a smaller selection.',true)};worker.postMessage({pixels:pix.buffer,mask:bin.buffer,width,height},[pix.buffer,bin.buffer]);}
  catch(e){endProcessing();status('Unable to start image processing. Use a modern browser and try again.',true)}
 };
-function updateCompare(){const v=Number($('compare').value);original.style.clipPath='inset(0 '+(100-v)+'% 0 0)';$('compareLine').style.left=v+'%';$('compareValue').textContent=v+'%'}
-$('compare').oninput=updateCompare;$('continueEdit').onclick=()=>{result=false;resetSelection();controls();status('Select another area to retouch.');};
+function renderPreview(){
+ const comparing=result&&previewMode==='compare';
+ setVisible('originalCanvas',result&&previewMode!=='processed');
+ original.style.clipPath=previewMode==='original'?'none':'inset(0 '+(100-comparePosition)+'% 0 0)';
+ setVisible('compareControls',comparing);setVisible('compareLine',comparing);
+ setVisible('beforeLabel',result&&previewMode!=='processed'&&(!comparing||comparePosition>9));
+ setVisible('afterLabel',result&&previewMode!=='original'&&(!comparing||comparePosition<91));
+ $('compareLine').style.left=comparePosition+'%';
+ $('compareValue').textContent=comparePosition+'%';
+ $('compareHandle').setAttribute('aria-valuenow',String(comparePosition));
+ $('compareHandle').setAttribute('aria-valuetext',comparePosition+'% original');
+ $('compareLeft').disabled=comparePosition<=0;$('compareRight').disabled=comparePosition>=100;
+ for(const [id,name] of [['viewOriginal','original'],['viewCompare','compare'],['viewProcessed','processed']])$(id).setAttribute('aria-pressed',String(previewMode===name));
+}
+function setComparison(value){comparePosition=Math.max(0,Math.min(100,Math.round(value)));renderPreview()}
+function setPreview(mode){if(!result)return;previewMode=mode;controls()}
+$('viewOriginal').onclick=()=>setPreview('original');
+$('viewCompare').onclick=()=>setPreview('compare');
+$('viewProcessed').onclick=()=>setPreview('processed');
+$('compareLeft').onclick=()=>setComparison(comparePosition-10);
+$('compareRight').onclick=()=>setComparison(comparePosition+10);
+const handle=$('compareHandle');
+function compareFromPointer(e){const r=wrap.getBoundingClientRect();setComparison((e.clientX-r.left)/r.width*100)}
+handle.addEventListener('pointerdown',e=>{if(e.button!==0||!result)return;e.preventDefault();handle.focus();comparePointer=e.pointerId;handle.setPointerCapture(e.pointerId);compareFromPointer(e)});
+handle.addEventListener('pointermove',e=>{if(e.pointerId===comparePointer)compareFromPointer(e)});
+for(const type of ['pointerup','pointercancel','lostpointercapture'])handle.addEventListener(type,e=>{if(e.pointerId===comparePointer)comparePointer=null});
+handle.addEventListener('keydown',e=>{const moves={ArrowLeft:-5,ArrowDown:-5,ArrowRight:5,ArrowUp:5};if(e.key in moves){e.preventDefault();setComparison(comparePosition+moves[e.key])}else if(e.key==='Home'||e.key==='End'){e.preventDefault();setComparison(e.key==='Home'?0:100)}});
+$('continueEdit').onclick=()=>{result=false;resetSelection();controls();status('Select another area to retouch.');};
 $('restart').onclick=()=>{if(busy)return;imageCtx.clearRect(0,0,width,height);imageCtx.drawImage(original,0,0);result=false;hasEdit=false;resetSelection();controls();status('Original restored.')};
 $('format').onchange=controls;$('quality').oninput=()=>$('qualityValue').textContent=$('quality').value+'%';
 $('download').onclick=()=>{

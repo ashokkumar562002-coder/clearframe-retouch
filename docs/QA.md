@@ -13,3 +13,14 @@ The initial release was tested against the original built-in sample and syntheti
 Design audit scores are heuristic, not a guarantee of quality. Inpainting tests are for small marks on a smooth background, not a benchmark on real-world watermarks or complex textures. Original-resolution export and local processing are tested capabilities; Safari/Firefox and every mobile device were not independently tested.
 
 No new software or runtime dependencies were installed in order to build the project. Existing approved design and Chromium/Playwright tooling was reused.
+
+## Workbench and texture refinement
+
+- Engine: 6/6 tests passed, including texture reconstruction and exact preservation of unselected pixels.
+- Browser: original/compare/processed modes, on-image drag, arrow controls, keyboard adjustment, three individual output formats, selection undo/redo and a real 512 × 600 photograph upload and retouch. Responsive checks at 320px, 390px and 1440px; no horizontal page overflow or script errors.
+- Photo test: used a locally available U.S. Navy photograph of Grace Hopper, with an artificially added opaque rectangle. Inside the marked region, mean absolute RGB error versus known clean pixels was 181.54 before retouch, 9.85 using the previous engine, and 9.81 using the revised engine. Average adjacent-pixel RGB difference increased from 2.31 to 3.73 (clean reference 5.45), indicating more retained texture on this one test. This does not establish a general accuracy benchmark.
+- Google DESIGN.md lint: 0 errors, 0 warnings.
+- Design Slop Cop: 0/100, 0/14 patterns on the local opening state.
+- Reviewed desktop and mobile screenshots of the editor and comparison/export state.
+
+Texture restoration is bounded to masks of up to 400,000 pixels and a 3-million-pixel bounding work region; larger masks use the smooth base reconstruction. Large marks, detailed patterns, text over faces and complex structures may still show artifacts. Prefer precise brush selections.
