@@ -15,8 +15,8 @@
 <meta property="og:url" content="https://ashokkumar562002-coder.github.io/clearframe-retouch/">
 <link rel="canonical" href="https://ashokkumar562002-coder.github.io/clearframe-retouch/">
 <link rel="icon" type="image/svg+xml" href="assets/icon.svg">
-<link rel="stylesheet" href="assets/styles.css?v=2.1.0">
-<script type="module" src="assets/app.mjs?v=2.1.0"></script>
+<link rel="stylesheet" href="assets/styles.css?v=2.2.0">
+<script type="module" src="assets/app.mjs?v=2.2.0"></script>
 </head>
 <body>
 <a href="#editor" class="skip">Skip to editor</a>
@@ -65,7 +65,7 @@
     </div>
     <div class="field range-field"><label for="brushSize">Brush size</label><output id="sizeValue" for="brushSize">40 px</output><input id="brushSize" type="range" min="5" max="180" value="40" disabled></div>
    </div>
-   <div class="controls-section process-section" id="retouchPanel"><h2>Retouch</h2><button id="remove" type="button" class="primary wide" disabled>Remove mark <span aria-hidden="true">→</span></button></div>
+   <div class="controls-section process-section" id="retouchPanel"><h2>Retouch</h2><div class="field format-field"><label for="edgeMargin">Edge cleanup</label><select id="edgeMargin" title="Extra pixels around your selection" disabled><option value="0">Exact area</option><option value="2" selected>+2 px</option><option value="5">+5 px</option><option value="10">+10 px</option></select></div><button id="remove" type="button" class="primary wide" disabled>Remove mark <span aria-hidden="true">→</span></button></div>
    <div class="controls-section result-section"><div class="section-title"><h2>Export</h2><span class="subtle" id="resultState">Awaiting edit</span></div><div class="field format-field"><label for="format">File format</label><select id="format" disabled><option value="image/png">PNG</option><option value="image/jpeg">JPG</option><option value="image/webp">WebP</option></select></div><div class="field range-field" id="qualityField" hidden><label for="quality">Quality</label><output id="qualityValue">92%</output><input id="quality" type="range" min="40" max="100" value="92"></div>
     
     <button id="download" type="button" class="secondary wide" disabled><span>Download image</span><span aria-hidden="true">↓</span></button><div class="result-actions"><button id="continueEdit" class="text-button" type="button" hidden>Retouch another area</button><button id="restart" type="button" class="text-button" hidden>Reset to original</button></div>
@@ -74,7 +74,7 @@
   </aside>
  </div>
  <div role="status" aria-live="polite" class="status" id="status"></div>
- <section class="guide" id="guide"><h2>Using Clearframe</h2><div class="guide-grid"><div><h3>Open your image</h3><p>Choose or drop a JPG, PNG or WebP from your device.</p></div><div><h3>Make a selection</h3><p>Brush just over the mark. Use the eraser or undo to refine it.</p></div><div><h3>Preview and save</h3><p>Retouch, compare the result with the original, and download a new copy.</p></div></div><details><summary>What images work best?</summary><p>Small marks, dates and distractions on simple or smoothly changing backgrounds work best. Complex textures, faces and large marks may need manual editing. Texture reconstruction estimates missing detail; it cannot recover hidden original pixels. Use a tight mask, especially around edges.</p></details><details><summary>Can I use Clearframe for copyrighted images?</summary><p>Use it only on images you own or have permission to modify. Copyright or licensing terms may prohibit removing watermarks from someone else’s work.</p></details></section>
+ <section class="guide" id="guide"><h2>Using Clearframe</h2><div class="guide-grid"><div><h3>Open your image</h3><p>Choose or drop a JPG, PNG or WebP from your device.</p></div><div><h3>Make a selection</h3><p>Brush just over the mark. Use the eraser or undo to refine it.</p></div><div><h3>Preview and save</h3><p>Retouch, compare the result with the original, and download a new copy.</p></div></div><details><summary>What images work best?</summary><p>Small marks, dates and distractions on simple or smoothly changing backgrounds work best. Complex textures, faces and large marks may need manual editing. Texture reconstruction estimates missing detail; it cannot recover hidden original pixels. Use a tight mask, especially around edges. Edge cleanup expands the selection by the chosen pixel margin to catch faint outlines; choose Exact area to preserve all surrounding pixels.</p></details><details><summary>Can I use Clearframe for copyrighted images?</summary><p>Use it only on images you own or have permission to modify. Copyright or licensing terms may prohibit removing watermarks from someone else’s work.</p></details></section>
  <noscript><p class="status error">Enable JavaScript to use the editor.</p></noscript>
 </main>
 <footer><div class="footer-inner"><span>Clearframe · Image retouching</span><a href="https://github.com/ashokkumar562002-coder/clearframe-retouch" target="_blank" rel="noopener noreferrer">Source code ↗</a></div></footer>
