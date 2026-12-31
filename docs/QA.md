@@ -34,3 +34,11 @@ Live deployment audit exposed a cached old JavaScript module paired with the new
 - Directional interpolation restores coherent boundaries when opposing clean samples agree, without applying it to ambiguous boundaries. Complex content may still be inaccurate.
 - Chromium browser smoke, including real photograph upload, retouch, comparison, exports and responsive checks, passed. DESIGN.md lint: 0 errors/warnings. Design Slop Cop opening state: 0/100, 0/14 patterns.
 - No new dependencies installed. The user's exact failing image was not provided.
+
+## Coherent texture reconstruction (2.3)
+
+- Automatic regional exemplar matching searches for a clean translated neighborhood with consistent structure. It validates the match on a separate, denser sample, rejects weak matches and masked/transparent donor pixels, and falls back to the 2.2 edge-aware engine when no suitable donor exists.
+- Synthetic repeating tile test (288 × 204, translucent mark over 84 × 48 pixels): selected-region mean absolute RGB error fell from 23.20 (2.2) to 0.00 (2.3). Exact recovery here is due to the deliberately repeated pattern, not general watermark removal accuracy.
+- Previously used 512 × 600 public-domain photograph fixture: same 10.82 selected-region mean absolute RGB error as 2.2, confirming the fallback was retained for this example.
+- 9 unit tests pass, including exact preservation outside the mask; no new dependencies.
+- Browser smoke includes an uploaded patterned image, user-style rectangle selection plus default edge expansion, real worker processing, and verification against the known clean tile pattern. Browser smoke and mobile checks passed; Design Slop Cop opening-state score 0/100 (0/14), DESIGN.md lint 0 errors/warnings.
