@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://ashokkumar562002-coder.github.io/clearframe-retouch/sitemap.xml

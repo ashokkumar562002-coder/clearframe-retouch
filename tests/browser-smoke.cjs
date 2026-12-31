@@ -1,0 +1,25 @@
+const {chromium}=require(process.env.CLEARFRAME_PLAYWRIGHT||'playwright');
+const assert=require('node:assert/strict');
+const fs=require('node:fs/promises');const path=require('node:path');
+(async()=>{const base=process.env.CLEARFRAME_URL||'http://127.0.0.1:4173';
+ const browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_PATH||'/usr/bin/chromium',args:['--no-sandbox']});
+ const artifacts=path.resolve('artifacts');await fs.mkdir(artifacts,{recursive:true});
+ const page=await browser.newPage({viewport:{width:1440,height:960},acceptDownloads:true});const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.goto(base);await page.screenshot({path:path.join(artifacts,'desktop.png'),fullPage:true});assert.equal(await page.locator('#remove').isDisabled(),true);
+ await page.getByRole('button',{name:/Try the sample image/}).click();await page.waitForFunction(()=>!document.getElementById('imageScroll').hidden);
+ assert.equal(await page.locator('#imageCanvas').evaluate(c=>c.width),960);
+ const b=await page.locator('#maskCanvas').boundingBox();assert.ok(b);const px=(x)=>b.x+x/960*b.width,py=(y)=>b.y+y/640*b.height;
+ await page.locator('#rectTool').click();await page.mouse.move(px(560),py(365));await page.mouse.down();await page.mouse.move(px(845),py(408),{steps:12});await page.mouse.up();
+ assert.equal(await page.locator('#remove').isEnabled(),true);await page.screenshot({path:path.join(artifacts,'selection.png'),fullPage:true});
+ await page.locator('#undo').click();assert.equal(await page.locator('#remove').isDisabled(),true);await page.locator('#redo').click();assert.equal(await page.locator('#remove').isEnabled(),true);
+ await page.locator('#remove').click();await page.locator('#download').waitFor({state:'visible'});await page.waitForFunction(()=>!document.getElementById('download').disabled,{timeout:20000});
+ assert.equal(await page.locator('#resultState').innerText(),'Ready to save');
+ await page.screenshot({path:path.join(artifacts,'result.png'),fullPage:true});
+ for(const [type,ext] of [['image/png','png'],['image/jpeg','jpg'],['image/webp','webp']]){await page.locator('#format').selectOption(type);const [d]=await Promise.all([page.waitForEvent('download'),page.locator('#download').click()]);assert.ok(d.suggestedFilename().endsWith('.'+ext));const f=path.join(artifacts,'test.'+ext);await d.saveAs(f);assert.ok((await fs.stat(f)).size>500)}
+ await page.locator('#continueEdit').click();assert.equal(await page.locator('#remove').isDisabled(),true);await page.locator('#restart').click();assert.equal(await page.locator('#download').isDisabled(),true);
+ const img=await page.evaluate(()=>{let c=document.createElement('canvas');c.width=240;c.height=160;let ctx=c.getContext('2d');ctx.fillStyle='#a0b2ab';ctx.fillRect(0,0,240,160);ctx.fillStyle='#fff';ctx.fillRect(70,60,90,14);return c.toDataURL('image/png').split(',')[1]});
+ await page.locator('#fileInput').setInputFiles({name:'upload.png',mimeType:'image/png',buffer:Buffer.from(img,'base64')});await page.waitForFunction(()=>document.getElementById('fileName').textContent==='upload.png');
+ await page.locator('#fileInput').setInputFiles({name:'invalid.txt',mimeType:'text/plain',buffer:Buffer.from('bad')});assert.match(await page.locator('#status').innerText(),/Please choose/);
+ const mobile=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});mobile.on('pageerror',e=>errors.push(e.message));await mobile.goto(base);await mobile.screenshot({path:path.join(artifacts,'mobile.png'),fullPage:true});assert.equal(await mobile.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+ await mobile.locator('#sample').click();await mobile.waitForFunction(()=>document.getElementById('imageCanvas').width===960);assert.equal(await mobile.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);await mobile.screenshot({path:path.join(artifacts,'mobile-edit.png'),fullPage:true});
+ assert.deepEqual(errors,[]);await browser.close();console.log('Browser smoke: upload, sample, selection, undo/redo, processing, three download formats, reset, input validation, mobile width, no JS errors — passed.');})().catch(e=>{console.error(e);process.exit(1)});
